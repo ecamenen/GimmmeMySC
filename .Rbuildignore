@@ -1,3 +1,5 @@
+^vignettes/figures/
+^\.snakemake/
 ^.*\.Rproj$
 ^\.Rproj\.user$
 ^README\.Rmd$
