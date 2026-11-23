@@ -1,3 +1,91 @@
+#' Single-cell quality control violin plots
+#'
+#' Generate violin plots to visualize the distribution of quality control
+#' metrics and other selected features across cell populations in a Seurat
+#' object.
+#'
+#' By default, the function displays the number of detected features,
+#' total counts, mitochondrial, ribosomal and hemoglobin percentages
+#' for the specified assay.
+#'
+#' Each feature is plotted separately using [Seurat::VlnPlot()], with
+#' customized themes, axis formatting and automatic removal of legends.
+#' Features can optionally be displayed using a logarithmic or otherwise
+#' customized axis transformation through `axis_log()`.
+#'
+#' When multiple features are selected, the plots are arranged in a grid.
+#' Otherwise, the single plot is returned directly.
+#'
+#' @param x Seurat object containing the features and metadata to plot.
+#' @param assay Character string specifying the assay used to define the
+#' default quality control features. Default is `"RNA"`.
+#' @param features Character vector specifying the features or metadata
+#' variables to visualize. By default, includes the number of detected
+#' features, total counts, mitochondrial, ribosomal and hemoglobin
+#' percentages for the selected assay.
+#' @param normalize Logical or numeric vector specifying whether and how
+#' to transform the y-axis for each feature. If `NULL`, all features
+#' are normalized using the default transformation of [axis_log()].
+#' Values greater than zero activate the transformation, while values
+#' less than or equal to zero disable it. The vector must contain one
+#' value per feature.
+#' @param nrow Integer specifying the number of rows in the plot grid.
+#' Default is `3`.
+#' @param ncol Integer specifying the number of columns in the plot grid.
+#' Default is `3`.
+#' @param cols Vector of colors used to represent the different cell
+#' populations. Default is [GimmeMyPlot::palette_discrete()].
+#' @param width Integer specifying the maximum character width of plot
+#' titles before wrapping. Default is `15`.
+#' @param breaks Optional list specifying the y-axis breaks for each
+#' feature. Each list element corresponds to the respective feature.
+#' If `NULL`, breaks are determined automatically.
+#' @param metadata Logical indicating whether features should be extracted
+#' from the Seurat metadata (`TRUE`) or from the normalized expression
+#' data of the active assay (`FALSE`). Default is `TRUE`.
+#' @param ... Additional arguments passed to [Seurat::VlnPlot()].
+#'
+#' @return A grid of violin plots when multiple features are selected,
+#' or a ggplot object when a single feature is selected.
+#'
+#' @examples
+#' \dontrun{
+#' # Default quality control plots
+#' plot_sc_violin(seurat)
+#'
+#' # Select specific quality control metrics
+#' plot_sc_violin(
+#'     seurat,
+#'     features = c(
+#'         "nFeature_RNA",
+#'         "nCount_RNA",
+#'         "percent_mitochondrial"
+#'     )
+#' )
+#'
+#' # Customize plot arrangement
+#' plot_sc_violin(
+#'     seurat,
+#'     nrow = 3, # TODO: fix for nrow = 2
+#'     ncol = 2,
+#'     width = 20
+#' )
+#'
+#' # Disable axis normalization
+#' plot_sc_violin(
+#'     seurat,
+#'     normalize = rep(FALSE, 5)
+#' )
+#'
+#' # Plot normalized expression values instead of metadata
+#' # TODO: fix
+#' plot_sc_violin(
+#'     seurat,
+#'     features = c("CD3D", "CD3E", "CD8A"),
+#'     metadata = FALSE
+#' )
+#' }
+#'
 #' @export
 plot_sc_violin <- function(
         x,
@@ -100,6 +188,31 @@ plot_sc_cor <- function(
         plot_grid(plotlist = ., ncol = 2)
 }
 
+#' Eigenvalue plot
+#'
+#' Generate a plot displaying the values of a numeric vector across
+#' dimensions.
+#'
+#' Values are represented as a red line with cross-shaped points.
+#' The x-axis represents the dimension index, while the y-axis represents
+#' the corresponding value.
+#'
+#' @param x Numeric vector containing the values to display.
+#'
+#' @return ggplot object.
+#'
+#' @examples
+#' \dontrun{
+#' eig <- seurat[["pca"]]@stdev
+#' eig <- eig / sum(eig) * 100
+#'
+#' # Plot individual variance explained
+#' plot_eig(eig)
+#'
+#' # Plot cumulative variance explained
+#' plot_eig(cumsum(eig))
+#' }
+#'
 #' @export
 plot_eig <- function(x) {
     x %>%
@@ -138,6 +251,35 @@ density_scatter <- function(object, x, y, assay = "RNA", ...) {
         ylab(str_clean(y, assay = assay))
 }
 
+#' Highly variable feature plot
+#'
+#' Generate a plot displaying the relationship between the mean expression
+#' and variance of features identified as highly variable in a Seurat object.
+#'
+#' The function uses [Seurat::VariableFeaturePlot()] to visualize feature
+#' variability and highlights the ten most variable features using
+#' [Seurat::LabelPoints()].
+#'
+#' The x-axis (mean expression) is displayed on a log10 scale, while
+#' the y-axis (variance) is displayed on a log2 scale. The plot is
+#' customized using the package plotting theme and does not display
+#' a legend.
+#'
+#' @param x Seurat object containing previously identified variable
+#' features.
+#'
+#' @return ggplot object displaying the mean expression and variance
+#' of features, with the ten most variable features labeled.
+#'
+#' @examples
+#' \dontrun{
+#' # Identify variable features
+#' seurat <- FindVariableFeatures(seurat)
+#'
+#' # Default plot
+#' variable_plot(seurat)
+#' }
+#'
 #' @export
 variable_plot <- function(x) {
     VariableFeaturePlot(x) %>%
@@ -450,6 +592,75 @@ plot_mviolin <- function(
     )
 }
 
+#' Dimensional reduction plots
+#'
+#' Generate dimensional a reduction plot from a Seurat object using
+#' [Seurat::DimPlot()], with customizable colors, labels and plot themes.
+#'
+#' Cell identities are represented using a discrete color palette.
+#' Labels can optionally be displayed with repelled positioning.
+#' Plot appearance can be customized through additional arguments
+#' passed to [Seurat::DimPlot()].
+#'
+#' By default, axis labels and plot titles are removed, and a custom
+#' dimensional reduction theme is applied.
+#'
+#' @param object Seurat object containing dimensional reduction
+#' information.
+#' @param cols Vector of colors used to represent cell identities.
+#' Default is [GimmeMyPlot::palette_discrete()].
+#' @param label Logical indicating whether cell identity labels should
+#' be displayed on the plot. Default is `TRUE`.
+#' @param title Logical indicating whether plot titles should be
+#' displayed. Default is `FALSE`.
+#' @param axis Logical indicating whether axis labels should be
+#' displayed. Default is `FALSE`.
+#' @param pt.size Numeric value specifying the size of the points
+#' representing cells. Default is `0.5`.
+#' @param alpha Numeric value specifying the transparency of the points,
+#' ranging from 0 (transparent) to 1 (opaque). Default is `0.25`.
+#' @param combine Logical indicating whether multiple dimensional
+#' reduction plots should be combined into a single plot. If `FALSE`,
+#' plots are returned as a list of individual ggplot objects. # TODO
+#' Default is `TRUE`.
+#' @param na.value Character string specifying the color used for cells
+#' with missing identity assignments. Default is `"white"`.
+#' @param ... Additional arguments passed to [Seurat::DimPlot()].
+#'
+#' @return A ggplot object.
+#'
+#' @examples
+#' \dontrun{
+#' # Default dimensional reduction plot
+#' plot_dim(seurat)
+#'
+#' # Display cell identity labels
+#' plot_dim(seurat, label = TRUE)
+#'
+#' # Customize point appearance
+#' plot_dim(
+#'     seurat,
+#'     pt.size = 0.8,
+#'     alpha = 0.5,
+#'     cols = palette_discrete()
+#' )
+#'
+#' # Display plot titles and axis labels
+#' plot_dim(
+#'     seurat,
+#'     title = TRUE,
+#'     axis = TRUE
+#' )
+#'
+#' # Return individual plots instead of combining them
+#' plot_dim(
+#'     seurat,
+#'     reduction = "pca",
+#'     split.by = "Patient", # TODO: doesn't work
+#'     combine = FALSE
+#' )
+#' }
+#'
 #' @export
 plot_dim <- function(
         object = object,
@@ -493,6 +704,51 @@ plot_dim <- function(
         }
 }
 
+#' Single-cell cluster composition bar plot
+#'
+#' Generate a bar plot showing the distribution of cells across clusters
+#' or cell identities.
+#'
+#' The function accepts either a Seurat object or a vector of cell
+#' identities. Cluster sizes are calculated using [cluster_size()]
+#' and passed to [plot_bar_sc0()] for visualization.
+#'
+#' When a Seurat object is provided, cell identities are extracted
+#' using [SeuratObject::Idents()] and the total number of cells is
+#' used to calculate the relative proportions.
+#'
+#' @param x A Seurat object or a vector containing cell identities.
+#' @param title Optional character string specifying the plot title.
+#' Default is `NULL`.
+#' @param ratio Numeric value controlling the aspect ratio of the plot.
+#' Default is `3`.
+#' @param label_y Character string specifying the type of labels
+#' displayed on the y-axis. Default is `"percent"`.
+#' @param ... Additional arguments passed to [plot_bar_sc0()].
+#'
+#' @return A ggplot object displaying the distribution of cells
+#' across clusters or cell identities.
+#'
+#' @seealso
+#' [cluster_size()] for calculating cluster sizes and proportions.
+#' [plot_bar_sc0()] for plotting precomputed cluster counts.
+#'
+#' @examples
+#' \dontrun{
+#' # Plot cell identity distribution from a Seurat object
+#' plot_bar_sc(seurat)
+#'
+#' # Customize the plot
+#' plot_bar_sc(
+#'     seurat,
+#'     title = "Cell type distribution",
+#'     ratio = 2
+#' )
+#'
+#' # Plot a vector of cell identities
+#' plot_bar_sc(seurat$cell_type)
+#' }
+#'
 #' @export
 plot_bar_sc <- function(x, title = NULL, ratio = 3, label_y = "percent", ...) {
     if (is(x, "Seurat")) {
@@ -514,6 +770,51 @@ plot_bar_sc <- function(x, title = NULL, ratio = 3, label_y = "percent", ...) {
         )
 }
 
+#' Single-cell cluster count bar plot
+#'
+#' Generate a bar plot displaying the number or percentage of cells
+#' assigned to each category.
+#'
+#' The function visualizes precomputed cluster
+#' counts or other numerical values. Labels and plot dimensions
+#' can be customized through additional arguments.
+#'
+#' By default, the y-axis displays
+#' percentages, and only the 15 largest categories are shown.
+#'
+#' @param x Data frame containing category names in rownames and their corresponding
+#' counts in a single column.
+#' @param title Optional character string specifying the plot title.
+#' Default is `NULL`.
+#' @param ratio Integer controlling the aspect ratio of the plot.
+#' Default is `3`.
+#' @param label_y Character string specifying the type of labels
+#' displayed on the y-axis. Default is `"percent"`.
+#' @param ... Additional arguments passed to [GimmeMyPlot::plot_bar()].
+#'
+#' @return A ggplot object.
+#'
+#' @seealso
+#' [plot_bar_sc()] for generating a cluster composition plot directly
+#' from a Seurat object or cell identity vector.
+#'
+#' @examples
+#' \dontrun{
+#' # Calculate cluster sizes
+#' res <- cluster_size(seurat$cell_type) %>%
+#'     select(n)
+#'
+#' # Plot cluster counts
+#' plot_bar_sc0(res)
+#'
+#' # Customize the plot
+#' plot_bar_sc0(
+#'     res,
+#'     title = "Cell type distribution",
+#'     ratio = 2
+#' )
+#' }
+#'
 #' @export
 plot_bar_sc0 <- function(x, title = NULL, ratio = 3, label_y = "percent", ...) {
     plot_bar(

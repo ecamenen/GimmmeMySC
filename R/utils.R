@@ -1,3 +1,36 @@
+#' 2D cell cycle plots
+#'
+#' Generate two-dimensional visualizations of cell cycle information
+#' in a Seurat object.
+#'
+#' The function generates two sets of plots:
+#' \itemize{
+#'   \item A feature plot showing the continuous cell cycle difference
+#'   (`CC.Difference`) using a color gradient from S phase to G2/M phase.
+#'   \item A dimensional reduction plot showing the three cell cycle
+#'   categories (G1, S and G2/M), based on the `Phase` metadata.
+#' }
+#'
+#' @param x A Seurat object containing cell cycle information.
+#' The metadata must include a `Phase` column defining the cell cycle
+#' categories and a `CC.Difference` column containing the continuous
+#' cell cycle difference.
+#' @param ncol Integer specifying the number of columns used to arrange
+#' the cell cycle category plots. Default is `2`.
+#' @param ... Additional arguments passed to [plot_feature()] and
+#' [plot_dim_cycle0()].
+#'
+#' @return NULL. The function displays the generated plots.
+#'
+#' @examples
+#' \dontrun{
+#' # Default parameters
+#' plot_dim_cycle(seurat_obj)
+#'
+#' # Customize the number of columns
+#' plot_dim_cycle(seurat_obj, ncol = 3)
+#' }
+#'
 #' @export
 plot_dim_cycle <- function(x, ncol = 2, ...) {
     Idents(x) <- "Phase"
@@ -14,6 +47,33 @@ plot_dim_cycle <- function(x, ncol = 2, ...) {
     plot_dim_cycle0(x, ncol = ncol, ...)
 }
 
+#' 2D cell cycle category plot
+#'
+#' Generate a two-dimensional plot showing the three cell cycle phases
+#' (G1, S and G2/M) in a Seurat object.
+#'
+#' Cells are colored according to their cell cycle phase, using a
+#' discrete color palette. The plots are generated without cell labels
+#' and are returned as a list of ggplot objects.
+#'
+#' @param x Seurat object containing cell cycle annotations.
+#' The metadata must include a `Phase` column defining the cell cycle
+#' phase of each cell (G1, S or G2M).
+#' @param ncol Integer specifying the number of columns used to arrange
+#' the dimensional reduction plots. Default is `2`.
+#' @param ... Additional arguments passed to [plot_dim()].
+#'
+#' @return A list of ggplot objects displaying the cell cycle phases.
+#'
+#' @examples
+#' \dontrun{
+#' # Default parameters
+#' plot_dim_cycle0(seurat_obj)
+#'
+#' # Customize the number of columns
+#' plot_dim_cycle0(seurat_obj, ncol = 3)
+#' }
+#'
 #' @export
 plot_dim_cycle0 <- function(x, ncol = 2, ...) {
     Idents(x) <- "Phase"
@@ -34,6 +94,34 @@ plot_dim_cycle0 <- function(x, ncol = 2, ...) {
     )
 }
 
+#' PCA variance explained quality control plots
+#'
+#' Generate two plots to assess the variance explained by each principal
+#' component (PC) and the cumulative variance explained.
+#'
+#' The first plot displays the percentage of variance explained by each
+#' dimension, with a horizontal dashed line indicating the mean variance
+#' explained across dimensions.
+#'
+#' The second plot displays the cumulative percentage of variance explained,
+#' with a horizontal dashed line marking the 80% threshold.
+#'
+#' @param x Numeric vector containing the percentage of variance explained
+#' by each principal component. Values are expected to sum to 100.
+#'
+#' @return A combined ggplot object containing the individual and cumulative
+#' variance explained plots.
+#'
+#' @examples
+#' \dontrun{
+#' # Extract the percentage of variance explained from a Seurat object
+#' eig <- seurat[["pca"]]@stdev
+#' eig <- eig / sum(eig) * 100
+#'
+#' # Default parameters
+#' plot_pca_qc(eig)
+#' }
+#'
 #' @export
 plot_pca_qc <- function(x) {
     p1 <- plot_eig(x) +
@@ -49,6 +137,51 @@ plot_pca_qc <- function(x) {
     p1 + p2
 }
 
+#' Cluster size summary table
+#'
+#' Generate a summary table showing the number of cells assigned to each
+#' cluster across multiple clustering resolutions.
+#'
+#' For each clustering variable, the function calculates the size of each
+#' cluster using [cluster_size()]. The results are then combined into a
+#' wide-format table, with one row per clustering resolution and one column
+#' per cluster.
+#'
+#' Clustering variable names are simplified by removing the assay prefix
+#' (if present) and the `snn_res.` prefix. Missing values are replaced
+#' with empty strings.
+#'
+#' The table is formatted using [GimmeMyPlot::kable0()] and can optionally
+#' be exported to a file using [kableExtra::save_kable()].
+#'
+#' @param x Seurat object containing cell-level metadata.
+#' @param clusters Character vector specifying the names of the metadata
+#' columns containing cluster assignments.
+#' @param file Optional character string specifying the output file path.
+#' If `NULL`, the table is only displayed.
+#' @param assay Character string specifying the assay prefix to remove
+#' from clustering variable names. Default is `"RNA"`.
+#'
+#' @return `NULL`. The formatted table is printed,
+#' and optionally saved to a file.
+#'
+#' @examples
+#' \dontrun{
+#' # Default parameters
+#' kable_cluster(
+#'     seurat,
+#'     clusters = c("RNA_snn_res.0.2", "RNA_snn_res.0.5", "RNA_snn_res.0.8")
+#' )
+#'
+#' # Save the table to an HTML file
+#' kable_cluster(
+#'     seurat,
+#'     clusters = c("SCT_snn_res.0.2", "SCT_snn_res.0.5", "SCT_snn_res.0.8"),
+#'     assay = "SCT",
+#'     file = "cluster_sizes.png"
+#' )
+#' }
+#'
 #' @export
 kable_cluster <-  function(
         x,
@@ -85,6 +218,39 @@ kable_cluster <-  function(
     print(p)
 }
 
+#' Format a table using kableExtra
+#'
+#' Format a data frame or table using [GimmeMyPlot::kable0()],
+#' with optional column name cleaning and file export.
+#'
+#' Column names are transformed using the function provided in `func`
+#' before the table is formatted. The number of displayed decimal places
+#' can be controlled using `digits`.
+#'
+#' The formatted table can optionally be exported to a file using
+#' [kableExtra::save_kable()].
+#'
+#' @param x A data frame or table to format.
+#' @param func Function applied to column names before formatting.
+#' @param digits Integer specifying the number of decimal places
+#' used to format numeric values. Default is `3`.
+#' @param file Optional character string specifying the output file path.
+#' If `NULL`, the table is not exported.
+#'
+#' @return A formatted table object returned by [GimmeMyPlot::kable0()].
+#'
+#' @examples
+#' \dontrun{
+#' # Default parameters
+#' kable_sc(data)
+#'
+#' # Customize numerical precision
+#' kable_sc(data, digits = 2)
+#'
+#' # Export the formatted table
+#' kable_sc(data, file = "summary.html")
+#' }
+#'
 #' @export
 kable_sc <- function(x, func = str_clean, digits = 3, file = NULL) {
     p <- x %>%
@@ -99,6 +265,44 @@ kable_sc <- function(x, func = str_clean, digits = 3, file = NULL) {
     p
 }
 
+#' Cell count summary table
+#'
+#' Generate a formatted table summarizing the number and percentage
+#' of cells assigned to each cell identity or annotation.
+#'
+#' The function extracts the specified metadata column from a data frame,
+#' calculates the number and relative frequency of cells in each category
+#' using [cluster_size()], and formats the resulting table using
+#' [kable_sc()].
+#'
+#' @param x A data frame containing cell-level annotations.
+#' @param label_type Character string specifying the column containing
+#' the cell identities or annotations. Default is `"pruned.labels"`.
+#' @param digits Integer specifying the number of decimal places used
+#' to round the percentages and format the table. Default is `2`.
+#' @param ... Additional arguments passed to [kable_sc()], such as
+#' `func` for column name cleaning and `file` for exporting the table.
+#'
+#' @return A formatted table object returned by [kable_sc()].
+#'
+#' @examples
+#' \dontrun{
+#' # Default parameters
+#' kable_ncell(seurat@meta.data)
+#'
+#' # Use another annotation column
+#' kable_ncell(
+#'     seurat@meta.data,
+#'     label_type = "celltype"
+#' )
+#'
+#' # Export the table
+#' kable_ncell(
+#'     seurat@meta.data,
+#'     file = "cell_counts.png"
+#' )
+#' }
+#'
 #' @export
 kable_ncell <- function(x, label_type = "pruned.labels", digits = 2, ...) {
     pull(x, label_type) %>%
@@ -180,6 +384,43 @@ plot_markers <- function(x, markers, cols = pal_discrete_sc, labels = NULL, func
     )
 }
 
+#' Cluster size statistics
+#'
+#' Calculate the number and percentage of observations assigned to each
+#' cluster.
+#'
+#' The function counts the occurrences of each cluster, calculates their
+#' relative frequencies as percentages and rounds them to the specified
+#' number of decimal places. Missing cluster assignments are excluded.
+#'
+#' By default, clusters are sorted by decreasing number of observations.
+#'
+#' @param x A vector containing cluster assignments.
+#' @param order Logical indicating whether clusters should be sorted by
+#' decreasing number of observations. Default is `TRUE`.
+#' @param digits Integer specifying the number of decimal places used
+#' to round the percentages. Default is `1`.
+#'
+#' @return A data frame containing the cluster statistics:
+#' \itemize{
+#'   \item `n`: Number of observations assigned to each cluster.
+#'   \item `freq`: Percentage of observations assigned to each cluster.
+#' }
+#' Cluster names are stored as row names.
+#'
+#' @examples
+#' # Example cluster assignments
+#' clusters <- c("0", "0", "1", "1", "1", "2", "2", "2", "2", NA)
+#'
+#' # Default parameters
+#' cluster_size(clusters)
+#'
+#' # Preserve the original cluster order
+#' cluster_size(clusters, order = FALSE)
+#'
+#' # Round percentages to two decimal places
+#' cluster_size(clusters, digits = 2)
+#'
 #' @export
 cluster_size <- function(x, order = TRUE, digits = 1) {
     res <- fct_count(x) %>%
@@ -194,6 +435,46 @@ cluster_size <- function(x, order = TRUE, digits = 1) {
 }
 
 
+#' Single-cell quality control statistics table
+#'
+#' Generate a formatted summary table of quality control metrics
+#' in a single-cell dataset.
+#'
+#' The function computes descriptive quantiles for selected quality
+#' control metrics using [print_sc_stats()], then formats the results
+#' using [GimmeMyPlot::kable0()].
+#'
+#' The formatted table can optionally be exported to a file using
+#' [kableExtra::save_kable()].
+#'
+#' @param x A data frame containing cell-level quality control metrics.
+#' @param digits Integer specifying the number of decimal places used
+#' to format numerical values. Default is `3`.
+#' @param file Optional character string specifying the output file path.
+#' If `NULL`, the table is only displayed.
+#' @param ... Additional arguments passed to [print_sc_stats()].
+#'
+#' @return The function prints the formatted table and optionally saves
+#' it to a file.
+#'
+#' @examples
+#' \dontrun{
+#' # Default quality control statistics
+#' kable_stats(seurat@meta.data)
+#'
+#' # Customize the selected features
+#' kable_stats(
+#'     seurat@meta.data,
+#'     features = c("nFeature_RNA", "nCount_RNA")
+#' )
+#'
+#' # Export the table
+#' kable_stats(
+#'     seurat@meta.data,
+#'     file = "qc_statistics.png"
+#' )
+#' }
+#'
 #' @export
 kable_stats <- function(x, digits = 3, file = NULL, ...) {
     p <- print_sc_stats(x, ...) %>%
@@ -207,6 +488,53 @@ kable_stats <- function(x, digits = 3, file = NULL, ...) {
     print(p)
 }
 
+#' Single-cell quality control summary statistics
+#'
+#' Calculate descriptive quantiles for selected single-cell quality
+#' control metrics.
+#'
+#' For each selected feature, the function computes a set of quantiles
+#' across all cells, excluding missing values.
+#'
+#' By default, the function summarizes the number of detected features,
+#' total counts, mitochondrial percentage and ribosomal percentage.
+#'
+#' Feature names are cleaned using [str_clean()] and the assay prefix
+#' is removed from the resulting column names.
+#'
+#' @param x Data frame containing cell-level quality control metrics.
+#' @param assay Character string specifying the assay used to construct
+#' the default feature names. Default is `"RNA"`.
+#' @param features Character vector specifying the quality control
+#' features for which quantiles should be calculated. By default,
+#' includes the number of detected features, total counts,
+#' mitochondrial percentage and ribosomal percentage.
+#' @param probs Numeric vector of probabilities at which quantiles
+#' are calculated. Values must belong to \[0, 1\].
+#' Default includes the minimum, maximum, and selected intermediate
+#' quantiles.
+#'
+#' @return A numeric matrix containing the requested quantiles,
+#' with one column per feature and one row per probability.
+#'
+#' @examples
+#' \dontrun{
+#' # Default quality control statistics
+#' print_sc_stats(seurat@meta.data)
+#'
+#' # Summarize selected features
+#' print_sc_stats(
+#'     seurat@meta.data,
+#'     features = c("nFeature_RNA", "nCount_RNA")
+#' )
+#'
+#' # Customize quantile probabilities
+#' print_sc_stats(
+#'     seurat@meta.data,
+#'     probs = c(0, 0.25, 0.5, 0.75, 1)
+#' )
+#' }
+#'
 #' @export
 print_sc_stats <- function(
         x,
@@ -224,6 +552,54 @@ print_sc_stats <- function(
         set_colnames(colnames(.) %>% str_clean(assay))
 }
 
+#' Cluster-specific quality control summary statistics
+#'
+#' Calculate descriptive quantiles of selected quality control metrics
+#' separately for each cell identity in a Seurat object.
+#'
+#' For each identity, the function selects the corresponding cells using
+#' [Seurat::WhichCells()] and computes the requested quantiles for the
+#' selected features. Missing values are excluded from the calculations.
+#'
+#' By default, the function summarizes the ribosomal percentage
+#' across all cell identities.
+#'
+#' @param x Seurat object containing cell identities and cell-level
+#' quality control information.
+#' @param y Data frame containing the variables to summarize.
+#' By default, uses the Seurat metadata (`x@meta.data`).
+#' Rows must correspond to the cells in `x`.
+#' @param features Character vector specifying the variables for which
+#' quantiles should be calculated. Default is `"percent_ribosomal"`.
+#' @param idents Character vector specifying the cell identities
+#' to summarize. By default, all levels of [Seurat::Idents()] are used.
+#' @param probs Numeric vector of probabilities at which quantiles
+#' are calculated. Values must belong to \[0, 1\].
+#' Default includes the minimum, maximum, and selected intermediate
+#' quantiles.
+#'
+#' @return A numeric matrix containing the requested quantiles,
+#' with one column per cell identity and one row per probability.
+#'
+#' @examples
+#' \dontrun{
+#' # Default statistics by cell identity
+#' print_sc_stats2(seurat)
+#'
+#' # Summarize another quality control metric
+#' print_sc_stats2(
+#'     seurat,
+#'     features = "percent_mitochondrial"
+#' )
+#'
+#' # Select specific cell identities
+#' print_sc_stats2(
+#'     seurat,
+#'     features = "percent_ribosomal",
+#'     idents = c("0", "1", "2")
+#' )
+#' }
+#'
 #' @export
 print_sc_stats2 <- function(
         x,
