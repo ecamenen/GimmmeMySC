@@ -1098,7 +1098,7 @@ plot_cor_depth <- function(x, ...) {
 }
 
 #' @export
-plot_peak <- function(x, features, colors = palette_discrete(), show_range = FALSE, no_arrows = FALSE, ...) {
+plot_peak <- function(x, features, colors = palette_discrete(), show_range = FALSE, no_arrows = FALSE, extend = 5, ...) {
     DefaultAssay(x) <- "ATAC"
     ranges.show <- NULL
 
@@ -1118,7 +1118,7 @@ plot_peak <- function(x, features, colors = palette_discrete(), show_range = FAL
     if (is.null(features))
         return(NULL)
 
-    extend <- round(GenomicRanges::width(features) / 5)
+    extend <- round(GenomicRanges::width(features) / extend)
 
     cov_plot <- CoveragePlot(
         object = x,
@@ -1138,7 +1138,6 @@ plot_peak <- function(x, features, colors = palette_discrete(), show_range = FAL
         extend.upstream = extend,
         extend.downstream = extend
     )
-
 
     if (isTRUE(no_arrows)) {
         for (i in seq_along(annot_plot$layers)) {
