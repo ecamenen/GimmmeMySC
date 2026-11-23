@@ -124,7 +124,7 @@ plot_sc_violin <- function(
 
             if (normalize[j] > 0) {
                 if (!metadata) {x
-                    df <- t(x[[x@active.assay]]@data[i, ])
+                    df <- t(x[[x@active.assay]]@layers$data[i, ])
                 } else {
                     df <- x@meta.data[, i]
                 }
