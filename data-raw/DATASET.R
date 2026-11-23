@@ -58,15 +58,16 @@ l_bcell_markers2 <- list(
     ),
 
     FrC = c( "Cdkn3",
-        "Mki67", "Ccna2", "Ccnb1", "Ccne1", "Pcna", "Top2a", "Il2ra"
+        "Mki67", "Ccna2", "Ccnb1", "Ccne1", "Pcna", "Top2a"
     ),
 
     FrD = c(
-        "Reln"
+        "Reln", "Il2ra",
+        "Ikzf3",
+        "Polm"
     ),
 
     FrE = c(
-        "Polm", # bof
         "Spib",
         "Ccnd2",
         # "Bcl6",
@@ -74,11 +75,10 @@ l_bcell_markers2 <- list(
         # "Il4i1",
         "Ms4a1",
         # "Nfkbiz",
-        "Notch2", "Ptk2b", "Ptprj", "Tlr9",
-        "Pou2f2",
-        "Ikzf3", "Hdac9",
-        "Ptprc",
-        "Pou2f2"
+        # "Ptk2b",
+        "Notch2", "Ptprj", "Tlr9",
+        "Pou2f2", "Hdac9",
+        "Ptprc"
     ),
 
     General = c(
