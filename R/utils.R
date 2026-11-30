@@ -777,7 +777,8 @@ kable_dea <- function(x, file = NULL) {
             fct_count(i$Expression) %>%
             filter(f!="ns") %>%
             set_colnames(c("Nb DEG", iii))) %>%
-    Reduce(function(i, j) left_join(i, j, by = "Nb DEG"), .) %>%
+    Reduce(function(i, j) full_join(i, j, by = "Nb DEG"), .) %>%
+        mutate(across(-`Nb DEG`, ~ tidyr::replace_na(.x, 0))) %>%
     bind_rows(
         summarise(
               .,
@@ -952,7 +953,7 @@ subsampling_sc <- function(x, group.by = "Type") {
         sample_n(size = min(table(meta[, group.by]), n()), replace = FALSE) %>%
         pull(cell_id)
 
-    seurat_subset <- subset(x, cells = cells_to_keep)
+    subset(x, cells = cells_to_keep)
 }
 
 
@@ -1240,19 +1241,22 @@ downsample_by_cluster <- function(x, group_by = "Type") {
 
     selected_cells <- unlist(
         lapply(split(df, df$cluster), function(i) {
-
-            counts <- table(i$group_by)
-            n_min <- min(counts)
-
-            unlist(
-                lapply(names(counts), function(j) {
-                    sample(i$cell[i$group_by == j], n_min)
-                })
-            )
+            subsampling_sc0(i, "group_by")
         })
     )
 
     subset(x, cells = selected_cells)
+}
+
+subsampling_sc0 <- function(x = seurat[[]], group_by = snn_cluster) {
+    counts <- table(x[, group_by])
+    n_min <- min(counts)
+
+    unlist(
+        lapply(names(counts), function(j) {
+            sample(rownames(x)[x[, group_by] == j], n_min)
+        })
+    )
 }
 
 #' @export
@@ -1584,14 +1588,24 @@ calculate_pct_var <- function(x, reduction = "pca") {
 
 #' @export
 atac2gene <- function(seurat, x, dist_min = 2e3) {
-    if (nrow(x) > 0 && assay == "ATAC") {
-        library("Signac")
-        closest <- ClosestFeature(seurat, regions = x$gene_name)
-        mutate(
-            x,
-            gene_name = ifelse(closest$distance > dist_min, "", closest$gene_name),
-            distance = closest$distance
-        )
+    if (nrow(x) > 0 && assay2 != "RNA") {
+        closest <- ClosestFeature(seurat, regions = x$gene_name) %>%
+            as.data.frame()
+        x %>%
+            left_join(
+                closest %>%
+                    select(query_region, gene_name, distance),
+                by = c("gene_name" = "query_region"),
+                suffix = c("", "_closest")
+            ) %>%
+            mutate(
+                gene_name = ifelse(
+                    is.na(distance) | distance > dist_min,
+                    "",
+                    gene_name_closest
+                )
+            ) %>%
+            select(-gene_name_closest)
     } else {
         x
     }
