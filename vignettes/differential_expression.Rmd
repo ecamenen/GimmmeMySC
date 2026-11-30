@@ -46,6 +46,7 @@ cell_label <- snn_cluster
 # cell_label <- "predicted.labels"
 
 pseudo <- TRUE
+method <- "edgeR"
 ```
 
 ```{r}
@@ -72,6 +73,15 @@ if (isFALSE(pseudo) & integrated) {
 }
 ```
 
+```{r}
+# seurat_old <- seurat
+  table(Idents(seurat), seurat$Type) %>%
+    kable_sc(file = file.path(path_fig, "table_cell_before.png"))
+  seurat <- downsample_by_cluster(seurat)
+  table(Idents(seurat), seurat$Type) %>%
+    kable_sc(file = file.path(path_fig, "table_cell_after.png"))
+```
+
 ## Differentially Expressed Genes
 ```{r}
 if (isFALSE(pseudo)) {
@@ -95,14 +105,11 @@ if (isFALSE(pseudo)) {
 # Pseudo-bulk
 ```{r}
 if (isTRUE(pseudo)) {
-  library("DESeq2")
+library("DESeq2")
+library("edgeR")
   min_exp <- 50
-  
-  table(Idents(seurat), seurat$Type) %>%
-    kable_sc(file = file.path(path_fig, "table_cell_before.png"))
-  seurat <- downsample_by_cluster(seurat)
-  table(Idents(seurat), seurat$Type) %>%
-    kable_sc(file = file.path(path_fig, "table_cell_after.png"))
+  # min_exp <- 5
+  pct_threshold <- 0.05
 
 cts <- AggregateExpression(
   seurat,
@@ -149,7 +156,10 @@ l_dea_proc <- list.map(
         gene_count_raw  <- pluck(cts, name_cl) %>%
             rownames_to_column("gene_name")
         
-        if (assay != "ATAC") {
+        gene_count <- pluck(cts, name_cl) %>%
+            round()
+        
+        if (assay2 == "RNA") {
         metadata_genes <- filter(annotation, !duplicated(ensembl_gene_id)) %>%
             left_join(gene_count_raw, ., by = "gene_name") %>%
             select(colnames(annotation))
@@ -157,28 +167,66 @@ l_dea_proc <- list.map(
           metadata_genes <- NULL
         }
         
-        gene_count <- pluck(cts, name_cl) %>%
-            round()
-        
-if (ncol(gene_count) != nrow(metadata_samples))
+      if (ncol(gene_count) != nrow(metadata_samples))
           return(NULL)
-        dea_df <- DESeqDataSetFromMatrix(
-            countData = gene_count,
-            colData = metadata_samples,
-            design = ~ condition
-        ) %>%
-            .[rowSums(counts(.) >= min_exp) >= 2, ]
         
-        dea <- DESeq(dea_df, quiet = TRUE)
+        if (method == "deseq2") {
+          dea_df <- DESeqDataSetFromMatrix(
+              countData = gene_count,
+              colData = metadata_samples,
+              design = ~ condition
+          )
+          
+          if (assay2 == "RNA") {
+            dea_df <- dea_df %>%
+              .[rowSums(counts(.) >= min_exp) >= 2, ]
+          }
+          
+          dea <- DESeq(dea_df, quiet = TRUE)
+          
+           if (assay2 == "RNA") {
+            dea_raw <- lfcShrink(
+                dea,
+                contrast = c(colnames(metadata_samples)[1], levels(pull(metadata_samples, 1))),
+                type = "ashr",
+                quiet = TRUE
+            )
+           } else {
+            dea_raw <- results(
+                dea,
+                contrast = c(
+                    colnames(metadata_samples)[1],
+                    levels(pull(metadata_samples, 1))
+                )
+            )
+           }
+          func_dea <- format_dea
+        } else {
+          design <- model.matrix(~ condition, data = metadata_samples)
+          dea_df <- DGEList(
+              counts = gene_count,
+              group = metadata_samples$condition
+          )
+          dea_df$samples$condition <- metadata_samples$condition
+          keep <- filterByExpr(
+              dea_df,
+              group = metadata_samples$condition
+          )
+          dea_df <- dea_df[keep, , keep.lib.sizes = FALSE]
+          dea <- calcNormFactors(dea_df, method = "TMM") %>%
+              estimateDisp(design, robust = TRUE) %>%
+              glmQLFit(design, robust = TRUE) %>%
+              glmQLFTest(coef = colnames(design)[2])
+          
+          dea_raw <- topTags(
+              dea,
+              n = Inf
+          ) %>% 
+              pluck("table")
+          func_dea <- format_edgeR
+        }
         
-        dea_raw <- lfcShrink(
-            dea,
-            contrast = c(colnames(metadata_samples)[1], levels(pull(metadata_samples, 1))),
-            type = "ashr",
-            quiet = TRUE
-        )
-        
-        dea_pretty <- format_dea(
+        func_dea(
             dea_raw,
             metadata_genes,
             fc_threshold = fc_threshold,
