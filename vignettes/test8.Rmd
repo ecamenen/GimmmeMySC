@@ -1,0 +1,94 @@
+---
+title: "test8"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{test8}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>",
+  fig.path = "figures/test8/",
+  fig.width = 12,
+  fig.height = 6,
+  dpi = 300
+)
+```
+
+```{r setup}
+library("GimmmeMySC")
+library("GimmeMyPlot")
+library("rlist")
+library("cowplot")
+library("kableExtra")
+library("Seurat")
+library("Signac")
+
+source(
+  file.path(file.path(
+  dirname(getwd()),
+  "inst",
+  "extdata"
+), "conf.R"))
+```
+
+```{r}
+load(file.path(path_data, paste0(seurat_dataset, ".rda")))
+seurat <- subset(seurat, subset = modality == "multiome")
+snn_cluster <- str_replace(snn_cluster, "ATAC", "SCT")
+seurat <- subset(seurat, subset = Type == target_type)
+DefaultAssay(seurat) <- "ATAC"
+Idents(seurat) <- snn_cluster
+# rare_clusters <- get_rare_clusters(seurat, snn_cluster)
+# seurat <- subset(seurat, idents = rare_clusters, invert = TRUE)
+if (!is.null(reorder_ident))
+  Idents(seurat) <- factor(Idents(seurat), levels = reorder_ident) %>% fct_drop() -> seurat@meta.data[, snn_cluster]
+```
+
+```{r}
+table(Idents(seurat), seurat$Type) %>%
+  kable_sc(file = file.path(path_fig, "table_cell_before.png"))
+# seurat <- downsample_by_cluster(seurat)
+seurat <- subsampling_sc(seurat, snn_cluster)
+table(Idents(seurat), seurat$Type) %>%
+  kable_sc(file = file.path(path_fig, "table_cell_after.png"))
+```
+
+```{r, fig.width = 10}
+data("l_bcell_markers2")
+l_bcell_markers <- l_bcell_markers2
+l_bcell_markers$FrB <- l_bcell_markers$FrB %>%
+  str_replace_all("1[ab]", "1") %>% 
+  unique()
+```
+
+```{r, eval = FALSE}
+plot_peak_split(seurat, l_bcell_markers, show_range = FALSE, no_arrow = TRUE, scale.factor = 1)
+plot_peak_split(seurat, features = list(Ig = c("chr12-113414241-113440000")), show_range = FALSE, no_arrow = TRUE, scale.factor = 1)
+plot_peak_split(seurat, "chr6-70486402-70797699", func = CoveragePlot, scale.factor = 1)
+```
+
+```{r, fig.width = 10}
+plot_mpeak(seurat, l_bcell_markers, show_range = FALSE, no_arrow = TRUE)
+# plot_mpeak(seurat, l_bcell_markers, show_range = TRUE, no_arrow = FALSE)
+# plot_mpeak(seurat, l_bcell_markers, show_range = FALSE, no_arrow = TRUE, group.by = "Type", split.by = snn_cluster)
+# plot_mpeak(seurat, list(Peak = "Vpreb1"), show_range = FALSE, no_arrow = TRUE)
+# plot_mpeak(seurat, list(Peak = "Vpreb1"), show_range = TRUE, no_arrow = FALSE)
+CoveragePlot(seurat, region = "chr6-70486402-70797699", peaks = FALSE)#, group.by = "Type", split.by = snn_cluster)
+CoveragePlot(seurat, region = "chr12-113414241-116054097", peaks = FALSE)#, group.by = "Type", split.by = snn_cluster)
+plot_peak(seurat, features = c("chr12-113414241-113430000"), show_range = FALSE, no_arrow = TRUE)#, group.by = "Type", split.by = snn_cluster)
+```
+
+```{r, fig.width = 10, eval = FALSE}
+data("cell_markers")
+plot_mpeak(seurat, cell_markers[-1], show_range = TRUE, no_arrow = FALSE, group.by = "Type")
+plot_mpeak(seurat, cell_markers[-1], show_range = FALSE, no_arrow = TRUE, group.by = "Type")
+```
+
+## Session information
+```{r end, echo = FALSE}
+sessionInfo()
+```
